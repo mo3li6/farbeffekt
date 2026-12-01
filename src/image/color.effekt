@@ -1,0 +1,21 @@
+module src/image/color
+
+/// color as red, green and blue intensities
+record Rgb(r: Int, g: Int, b: Int)
+
+/// Restricts a channel value to the range 0..255
+def clamp(value: Int): Int =
+  if (value < 0) 0
+  else if (value > 255) 255
+  else value
+
+/// clamps all three channels
+def clamp(c: Rgb): Rgb = Rgb(clamp(c.r), clamp(c.g), clamp(c.b))
+
+/// Squared distance between two colors
+def distanceSquared(a: Rgb, b: Rgb): Int = {
+  val dr = a.r - b.r
+  val dg = a.g - b.g
+  val db = a.b - b.b
+  dr * dr + dg * dg + db * db
+}

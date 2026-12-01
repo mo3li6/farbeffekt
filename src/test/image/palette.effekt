@@ -1,0 +1,40 @@
+module src/test/image/palette
+
+import test
+import tty
+import src/image/color
+import src/image/palette
+
+def paletteTests(): Unit / { Test, Formatted } = {
+  test("spectra6 has six colors with the panel's codes") {
+    assert(spectra6().map { c => c.code.show }.join(","), "0,1,2,3,4,5")
+  }
+  test("every palette color is nearest to itself") {
+    spectra6().foreach { c =>
+      assert(nearest(c.rgb, spectra6()).code, c.code)
+    }
+  }
+  test("near pure colors map to their palette color") {
+    assert(nearest(Rgb(240, 20, 10), spectra6()).code, 3)   // red
+    assert(nearest(Rgb(230, 220, 30), spectra6()).code, 2)  // yellow
+    assert(nearest(Rgb(20, 30, 200), spectra6()).code, 4)   // blue
+    assert(nearest(Rgb(30, 200, 40), spectra6()).code, 5)   // green
+  }
+  test("dark grey is black, light grey is white") {
+    assert(nearest(Rgb(40, 40, 40), spectra6()).code, 0)
+    assert(nearest(Rgb(220, 220, 220), spectra6()).code, 1)
+  }
+  test("black and white palette only returns codes 0 and 1") {
+    assert(nearest(Rgb(255, 0, 0), blackAndWhite()).code, 0)
+    assert(nearest(Rgb(255, 255, 0), blackAndWhite()).code, 1)
+  }
+  test("rgbOf finds the color of a code") {
+    codeToRgb(3, spectra6()) match {
+      case Some(c) => assert(c.r, 255); assert(c.g, 0); assert(c.b, 0)
+      case None() => assertTrue(false, "code 3 should exist")
+    }
+  }
+  test("rgbOf returns None for the unused code 8") {
+    assertTrue(codeToRgb(8, spectra6()).isEmpty, "code 4 is not part of the palette")
+  }
+}

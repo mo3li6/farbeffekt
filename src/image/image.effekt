@@ -1,0 +1,85 @@
+module src/image/image
+
+import bytearray
+import exception
+import src/image/color
+
+/// Picture with 3 bytes (red, green, blue) per pixel
+/// Stored row by row, top to bottom, left to right
+/// Pixel (x, y) starts at index (y * width + x) * 3
+record RgbImage(width: Int, height: Int, pixels: ByteArray)
+
+/// A picture in panel colors, 1 byte per pixel holding a color code
+/// (see `src/image/palette`), stored row by row like `RgbImage`.
+record PaletteImage(width: Int, height: Int, codes: ByteArray)
+
+
+///  Generate monochrome image
+def rgbImage(width: Int, height: Int, fill: Rgb): RgbImage  = {
+  with on[OutOfBounds].panic
+  val img = RgbImage(width, height, bytearray::allocate(width * height * 3))
+  each(0, height) { y =>
+    each(0, width) { x => setPixel(img, x, y, fill) }
+  }
+  img
+}
+
+/// Wraps raw bytes as an image
+/// Throws exception if dimensions doesn't match
+def fromBytes(width: Int, height: Int, bytes: ByteArray): RgbImage / Exception[WrongFormat] = {
+  if (width <= 0 || height <= 0) {
+    wrongFormat("Image size must be positive, got " ++ width.show ++ "x" ++ height.show)
+  }
+  val expected = width * height * 3
+  if (bytes.size != expected) {
+    wrongFormat("Expected " ++ expected.show ++ " bytes for a " ++ width.show ++ "x" ++
+      height.show ++ " image, got " ++ bytes.size.show)
+  }
+  RgbImage(width, height, bytes)
+}
+
+/// Raises `OutOfBounds` unless (x, y) lies inside image
+def checkBounds(width: Int, height: Int, x: Int, y: Int): Unit / Exception[OutOfBounds] =
+  if (x < 0 || x >= width || y < 0 || y >= height) {
+    do raise(OutOfBounds(), "Pixel (" ++ x.show ++ ", " ++ y.show ++ ") is outside the " ++
+      width.show ++ "x" ++ height.show ++ " image")
+  }
+
+/// The color at (x, y)
+/// Raises `OutOfBounds` if (x, y) is outside the image
+def getPixel(img: RgbImage, x: Int, y: Int): Rgb / Exception[OutOfBounds] = {
+  checkBounds(img.width, img.height, x, y)
+  val index = (y * img.width + x) * 3
+  Rgb(img.pixels.get(index).toInt, img.pixels.get(index + 1).toInt, img.pixels.get(index + 2).toInt)
+}
+
+/// Sets the color at (x, y)
+/// Values outside 0..255 are clamped
+/// Raises `OutOfBounds` if (x, y) is outside the image
+def setPixel(img: RgbImage, x: Int, y: Int, c: Rgb): Unit / Exception[OutOfBounds] = {
+  checkBounds(img.width, img.height, x, y)
+  val i = (y * img.width + x) * 3
+  img.pixels.set(i, clamp(c.r).toByte)
+  img.pixels.set(i + 1, clamp(c.g).toByte)
+  img.pixels.set(i + 2, clamp(c.b).toByte)
+}
+
+// PaletteImage
+
+/// A new palette image filled with one color code.
+def paletteImage(width: Int, height: Int, code: Int): PaletteImage =
+  PaletteImage(width, height, bytearray(width * height, code.toByte))
+
+/// The color code at (x, y)
+/// Raises `OutOfBounds` if (x, y) is outside the image
+def getCode(img: PaletteImage, x: Int, y: Int): Int / Exception[OutOfBounds] = {
+  checkBounds(img.width, img.height, x, y)
+  img.codes.get(y * img.width + x).toInt
+}
+
+/// Sets the color code at (x, y)
+/// Raises `OutOfBounds` if (x, y) is outside the image
+def setCode(img: PaletteImage, x: Int, y: Int, code: Int): Unit / Exception[OutOfBounds] = {
+  checkBounds(img.width, img.height, x, y)
+  img.codes.set(y * img.width + x, code.toByte)
+}

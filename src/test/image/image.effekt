@@ -1,0 +1,95 @@
+module src/test/image/image
+
+import test
+import tty
+import bytearray
+import exception
+import src/image/color
+import src/image/image
+
+def imageTests(): Unit / { Test, Formatted } = {
+  test("a new RGB image has the fill color everywhere") {
+    with assertNoThrow[OutOfBounds]
+    val img = rgbImage(3, 2, Rgb(10, 20, 30))
+    assert(img.pixels.size, 3 * 2 * 3)
+    val c = getPixel(img, 2, 1)
+    assert(c.r, 10)
+    assert(c.g, 20)
+    assert(c.b, 30)
+  }
+  test("setPixel then getPixel returns the same color") {
+    with assertNoThrow[OutOfBounds]
+    val img = rgbImage(4, 3, Rgb(0, 0, 0))
+    setPixel(img, 3, 2, Rgb(255, 128, 1))
+    val c = getPixel(img, 3, 2)
+    assert(c.r, 255)
+    assert(c.g, 128)
+    assert(c.b, 1)
+  }
+  test("setPixel only changes its own pixel") {
+    with assertNoThrow[OutOfBounds]
+    val img = rgbImage(2, 2, Rgb(0, 0, 0))
+    setPixel(img, 1, 0, Rgb(9, 9, 9))
+    assert(getPixel(img, 0, 0).r, 0)
+    assert(getPixel(img, 0, 1).r, 0)
+    assert(getPixel(img, 1, 1).r, 0)
+  }
+  test("pixels are stored row by row") {
+    with assertNoThrow[OutOfBounds]
+    val img = rgbImage(4, 3, Rgb(0, 0, 0))
+    setPixel(img, 1, 2, Rgb(7, 8, 9))
+    assert(img.pixels.get(27).toInt, 7)
+    assert(img.pixels.get(29).toInt, 9)
+  }
+  test("setPixel clamps values") {
+    with assertNoThrow[OutOfBounds]
+    val img = rgbImage(1, 1, Rgb(0, 0, 0))
+    setPixel(img, 0, 0, Rgb(-10, 300, 100))
+    assert(getPixel(img, 0, 0).r, 0)
+    assert(getPixel(img, 0, 0).g, 255)
+  }
+  test("fromBytes accepts the right number of bytes") {
+    assertNoThrow[WrongFormat] {
+      val img = fromBytes(2, 2, bytearray(12, 0.toByte))
+      assert(img.width, 2)
+    }
+  }
+  test("fromBytes rejects too few bytes") {
+    assertThrows[WrongFormat] { fromBytes(2, 2, bytearray(11, 0.toByte)); () }
+  }
+  test("fromBytes rejects too many bytes") {
+    assertThrows[WrongFormat] { fromBytes(2, 2, bytearray(13, 0.toByte)); () }
+  }
+  test("fromBytes rejects a zero size") {
+    assertThrows[WrongFormat] { fromBytes(0, 5, bytearray(0, 0.toByte)); () }
+  }
+  test("getPixel outside the image raises OutOfBounds") {
+    val img = rgbImage(4, 3, Rgb(0, 0, 0))
+    assertThrows[OutOfBounds] { getPixel(img, -1, 0); () }
+    assertThrows[OutOfBounds] { getPixel(img, 0, 3); () }
+    assertThrows[OutOfBounds] { getPixel(img, 4, 0); () }
+  }
+  test("setPixel outside the image raises OutOfBounds") {
+    val img = rgbImage(4, 3, Rgb(0, 0, 0))
+    assertThrows[OutOfBounds] { setPixel(img, 4, 2, Rgb(1, 2, 3)) }
+    assertThrows[OutOfBounds] { setPixel(img, 0, -1, Rgb(1, 2, 3)) }
+  }
+  test("the last pixel is still inside") {
+    with assertNoThrow[OutOfBounds]
+    val img = rgbImage(4, 3, Rgb(0, 0, 0))
+    setPixel(img, 3, 2, Rgb(1, 2, 3))
+    assert(getPixel(img, 3, 2).b, 3)
+  }
+  test("getCode and setCode outside the image raise OutOfBounds") {
+    val img = paletteImage(3, 3, 1)
+    assertThrows[OutOfBounds] { getCode(img, 3, 0); () }
+    assertThrows[OutOfBounds] { setCode(img, 0, 3, 5) }
+  }
+  test("palette image: setCode then getCode") {
+    with assertNoThrow[OutOfBounds]
+    val img = paletteImage(3, 3, 1)
+    setCode(img, 2, 1, 5)
+    assert(getCode(img, 2, 1), 5)
+    assert(getCode(img, 0, 0), 1)
+  }
+}

@@ -1,0 +1,49 @@
+module src/image/palette
+
+import src/image/color
+
+/// Defines colors a panel can show with the corresponding code and rgb values
+record PanelColor(code: Int, rgb: Rgb)
+
+/// The six colors of the Waveshare 4" Spectra 6 panel.
+// TODO: Verify if code is right (https://github.com/waveshareteam/e-Paper/blob/master/E-paper_Separate_Program/4inch_e-Paper_E/RaspberryPi_JetsonNano/python/lib/waveshare_epd/epd4in0e.py)
+def spectra6(): List[PanelColor] = [
+  PanelColor(0, Rgb(0, 0, 0)),   // black
+  PanelColor(1, Rgb(255, 255, 255)),  // white
+  PanelColor(2, Rgb(255, 255, 0)),    // yellow
+  PanelColor(3, Rgb(255, 0, 0)),      // red
+  PanelColor(4, Rgb(0, 0, 255)),      // blue
+  PanelColor(5, Rgb(0, 255, 0))       // green
+]
+
+/// Only black and white (same code as spectra 6) for testing
+def blackAndWhite(): List[PanelColor] = [
+  PanelColor(0, Rgb(0, 0, 0)),
+  PanelColor(1, Rgb(255, 255, 255))
+]
+
+/// The palette color closest to `c`
+/// If two are equally close, the one listed first wins
+def nearest(c: Rgb, palette: List[PanelColor]): PanelColor =
+  palette match {
+    case Nil() => panic("nearest: the palette must not be empty")
+    case Cons(first, rest) =>
+      var best = first
+      var bestDistance = distanceSquared(c, first.rgb)
+      rest.foreach { candidate =>
+        val d = distanceSquared(c, candidate.rgb)
+        if (d < bestDistance) {
+          best = candidate
+          bestDistance = d
+        }
+      }
+      best
+  }
+
+/// Give RGB values for a code or None()
+def codeToRgb(code: Int, palette: List[PanelColor]): Option[Rgb] =
+  palette match {
+    case Nil() => None()
+    case Cons(entry, rest) =>
+      if (entry.code == code) Some(entry.rgb) else codeToRgb(code, rest)
+  }
