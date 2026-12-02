@@ -1,0 +1,18 @@
+module src/image/dithering
+
+import exception
+import src/image/color
+import src/image/palette
+import src/image/image
+import src/image/scale
+
+/// Simple nearest color conversion (TODO: Floyd–Steinberg dithering)
+def dither(img: RgbImage, palette: List[PanelColor], targetWidth: Int, targetHeight: Int): PaletteImage = {
+  with on[OutOfBounds].panic
+  val img_resized = resize(img, targetWidth, targetHeight)
+  val result = paletteImage(img_resized.width, img_resized.height, 0)
+  result.eachPixel{(x, y) =>
+      setCode(result, x, y, nearest(getPixel(img, x, y), palette).code)
+    }
+  result
+}

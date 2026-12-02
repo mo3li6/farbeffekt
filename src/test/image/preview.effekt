@@ -1,0 +1,61 @@
+module src/test/image/preview
+
+import args
+import bytearray
+import exception
+import io/error
+import io/filesystem
+import stream
+import src/image/color
+import src/image/palette
+import src/image/image
+import src/image/dithering
+
+/// How to use:
+/// Setup: rainbow.png in test folder
+///   magick rainbow.jpg -resize 1200x800 rainbow.png   
+///   magick small.png rgb:rainbow.rgb                 
+///   effekt src/test/image/preview.effekt -- src/test/image/rainbow.rgb 1200 800 out.rgb
+/// To view it:
+///   magick -size 600x400 -depth 8 rgb:out.rgb out.png
+def main() = {
+  commandLineArgs() match {
+    case Cons(input, Cons(width, Cons(height, Cons(output, Nil())))) =>
+      with on[IOError].report
+      with on[WrongFormat].report
+      run(input, parseSize(width), parseSize(height), output)
+    case _ =>
+      println("Usage: preview <input.rgb> <width> <height> <output.rgb>")
+  }
+}
+
+/// Parses a positive image dimension.
+def parseSize(text: String): Int / Exception[WrongFormat] = {
+  val n = try { text.toInt } with fail { wrongFormat("Not a number: " ++ text) }
+  if (n <= 0) wrongFormat("Size must be positive: " ++ text)
+  n
+}
+
+def run(input: String, width: Int, height: Int, output: String): Unit / { Exception[IOError], Exception[WrongFormat] } = {
+  val bytes = bytearray::collect { readFile(input) { many { do next[Byte]() } } }
+  val photo = fromBytes(width, height, bytes)
+  val prepared = dither(photo, spectra6(), 600, 400)
+  writeFile(output) { toRgbBytes(prepared, spectra6()).each }
+  println("Wrote " ++ prepared.width.show ++ "x" ++ prepared.height.show ++ " picture to " ++ output)
+}
+
+/// Turns colour codes back into RGB bytes, so the result can be viewed.
+def toRgbBytes(img: PaletteImage, palette: List[PanelColor]): ByteArray = {
+  with on[OutOfBounds].panic
+  val bytes = bytearray::allocate(img.width * img.height * 3)
+  each(0, img.height) { y =>
+    each(0, img.width) { x =>
+      val c = codeToRgb(getCode(img, x, y), palette).getOrElse { Rgb(0, 0, 0) }
+      val i = (y * img.width + x) * 3
+      bytes.set(i, c.r.toByte)
+      bytes.set(i + 1, c.g.toByte)
+      bytes.set(i + 2, c.b.toByte)
+    }
+  }
+  bytes
+}

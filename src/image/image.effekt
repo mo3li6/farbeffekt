@@ -45,6 +45,10 @@ def checkBounds(width: Int, height: Int, x: Int, y: Int): Unit / Exception[OutOf
       width.show ++ "x" ++ height.show ++ " image")
   }
 
+
+// RgbImage
+
+
 /// The color at (x, y)
 /// Raises `OutOfBounds` if (x, y) is outside the image
 def getPixel(img: RgbImage, x: Int, y: Int): Rgb / Exception[OutOfBounds] = {
@@ -83,3 +87,19 @@ def setCode(img: PaletteImage, x: Int, y: Int, code: Int): Unit / Exception[OutO
   checkBounds(img.width, img.height, x, y)
   img.codes.set(y * img.width + x, code.toByte)
 }
+
+// Looping
+
+/// Calls `action` with the position (x, y) of every pixel 
+def eachPosition(width: Int, height: Int) { action: (Int, Int) => Unit }: Unit =
+  each(0, height) { y =>
+    each(0, width) { x => action(x, y) }
+  }
+
+/// Calls `action` with the position (x, y) of every pixel
+def eachPixel(img: RgbImage) { action: (Int, Int) => Unit }: Unit =
+  eachPosition(img.width, img.height) { (x, y) => action(x, y) }
+
+/// Calls `action` with the position (x, y) of every pixel
+def eachPixel(img: PaletteImage) { action: (Int, Int) => Unit }: Unit =
+  eachPosition(img.width, img.height) { (x, y) => action(x, y) }

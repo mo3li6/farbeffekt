@@ -1,0 +1,19 @@
+module src/image/scale
+
+import exception
+import src/image/color
+import src/image/image
+
+/// Simple rezising from larger image to smaller image
+/// TODO: Implement actual rezising for all cases
+def resize(img: RgbImage, targetWidth: Int, targetHeight: Int): RgbImage = {
+  with on[OutOfBounds].panic
+  var result = rgbImage(targetWidth, targetHeight, Rgb(0, 0, 0))
+
+  result.eachPixel { (tx, ty) =>
+    val sx = tx * img.width / targetWidth
+    val sy = ty * img.height / targetHeight
+    setPixel(result, tx, ty, getPixel(img, sx, sy))
+  }
+  result
+}
