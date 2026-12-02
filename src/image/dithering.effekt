@@ -12,7 +12,7 @@ def dither(img: RgbImage, palette: List[PanelColor], targetWidth: Int, targetHei
   val img_resized = resize(img, targetWidth, targetHeight)
   val result = paletteImage(img_resized.width, img_resized.height, 0)
   result.eachPixel{(x, y) =>
-      setCode(result, x, y, nearest(getPixel(img, x, y), palette).code)
+      setCode(result, x, y, nearest(getPixel(img_resized, x, y), palette).code)
     }
   result
 }
