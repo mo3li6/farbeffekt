@@ -1,0 +1,35 @@
+module src/hardware/hardware
+
+import bytearray
+
+/// The display's control pins (besides the SPI pins, which the SPI driver handles)
+type Pin {
+  /// Reset
+  Rst()
+  /// Data/command: low before command bytes, high before data bytes
+  Dc()
+  /// Switches the panel's power on (high) and off (low)
+  Pwr()
+  /// Input from the panel: low while it is busy, high when it is idle
+  Busy()
+}
+
+/// The pin's name as printed on the display board
+def name(pin: Pin): String = pin match {
+  case Rst() => "RST"
+  case Dc() => "DC"
+  case Pwr() => "PWR"
+  case Busy() => "BUSY"
+}
+
+/// What the display driver needs from the hardware
+interface Hardware {
+  /// Sets an output pin high or low
+  def pinWrite(pin: Pin, high: Bool): Unit
+  /// Reads an input pin; true if high
+  def pinRead(pin: Pin): Bool
+  /// Sends bytes over SPI
+  def spiWrite(bytes: ByteArray): Unit
+  /// Waits for the given number of milliseconds
+  def delay(ms: Int): Unit
+}

@@ -1,0 +1,11 @@
+module src/test/pincheck
+
+// small test to output pins with pinctrl on a pi
+
+extern def pinctrl(arguments: String) at io: String =
+  js "require('child_process').execFileSync('pinctrl', ${arguments}.split(' '), { encoding: 'utf8' })"
+
+def main() = {
+  val output = pinctrl("get 24")
+  println("pinctrl gives: " ++ output)
+}

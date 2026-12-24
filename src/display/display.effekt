@@ -1,0 +1,11 @@
+module src/display/display
+
+import src/image/image
+
+/// Picture display
+interface Display {
+  /// Shows a pictures
+  def show(img: PaletteImage): Unit
+  /// Clears the screen to white
+  def clear(): Unit
+}

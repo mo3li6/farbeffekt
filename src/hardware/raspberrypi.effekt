@@ -1,0 +1,73 @@
+module src/hardware/raspberrypi
+
+import bytearray
+import io/time
+import src/hardware/hardware
+
+/// A handle to an open SPI device (from the npm package `spi-device`)
+extern type SpiDevice
+
+extern def spiOpen(bus: Int, device: Int, speedHz: Int) at io: SpiDevice =
+  js "require('spi-device').openSync(${bus}, ${device}, { mode: 0, maxSpeedHz: ${speedHz} })"
+
+/// Sends `length` bytes of `bytes`, starting at `offset`
+extern def spiTransfer(dev: SpiDevice, bytes: ByteArray, offset: Int, length: Int) at io: Unit =
+  js "${dev}.transferSync([{ sendBuffer: Buffer.from(${bytes}.buffer, ${bytes}.byteOffset + ${offset}, ${length}), byteLength: ${length} }])"
+
+extern def spiClose(dev: SpiDevice) at io: Unit =
+  js "${dev}.closeSync()"
+
+/// Runs Raspberry Pi OS's `pinctrl` tool with the given arguments
+/// (separated by single spaces) and returns what it prints
+extern def pinctrl(arguments: String) at io: String =
+  js "require('child_process').execFileSync('pinctrl', ${arguments}.split(' '), { encoding: 'utf8' })"
+
+/// Sets pin options with `pinctrl set`
+def pinctrlSet(gpioNumber: Int, options: String): Unit = {
+  pinctrl("set " ++ gpioNumber.show ++ " " ++ options)
+  ()
+}
+
+/// BCM2835 GPIO numbers of the display pins (from Waveshare's `epdconfig.py)
+def gpio(pin: Pin): Int = pin match {
+  case Rst() => 17
+  case Dc() => 25
+  case Pwr() => 18
+  case Busy() => 24
+}
+
+/// Maximum size of spi message in bytes, defined in /sys/module/spidev/parameters/bufsiz on the pi
+val maxTransfer: Int = 4096
+
+/// Runs a programm on the display connected to the Pi
+/// SPI bus 0, device 0, mode 0, 4 MHz (from Waveshare's `epdconfig.py); pins via `pinctrl`
+def onRaspberryPi[R] { prog: => R / Hardware }: R = {
+  [Rst(), Dc(), Pwr()].foreach { p => pinctrlSet(gpio(p), "op dl") }
+  pinctrlSet(gpio(Busy()), "ip pn")
+  val spi = spiOpen(0, 0, 4000000)
+
+  val result = try { prog() } with Hardware {
+    def pinWrite(p, high) = {
+      pinctrlSet(gpio(p), if (high) "dh" else "dl")
+      resume(())
+    }
+    def pinRead(p) =
+      resume(pinctrl("get " ++ gpio(p).show).indexOf("| hi").isDefined)
+    def spiWrite(bytes) = {
+      def sendFrom(offset: Int): Unit =
+        if (offset < bytes.size) {
+          spiTransfer(spi, bytes, offset, min(maxTransfer, bytes.size - offset))
+          sendFrom(offset + maxTransfer)
+        }
+      sendFrom(0)
+      resume(())
+    }
+    def delay(ms) = {
+      sleep(ms)
+      resume(())
+    }
+  }
+
+  spiClose(spi)
+  result
+}

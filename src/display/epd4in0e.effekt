@@ -1,0 +1,112 @@
+module src/display/epd4in0e
+
+import bytearray
+import stream
+import src/hardware/hardware
+import src/image/image
+//import src/image/pipeline
+import src/display/display
+
+// Driver for the Waveshare 4inch e-Paper HAT+ (E), Spectra 6, 400x600
+// The command sequence and timings are used from Waveshare's
+// driver `epd4in0e.py`(name mapps to: electronic paper display 4.0 inches model e):
+// https://github.com/waveshareteam/e-Paper/blob/master/E-paper_Separate_Program/4inch_e-Paper_E/RaspberryPi_JetsonNano/python/lib/waveshare_epd/epd4in0e.py
+
+/// Sends one command byte (DC low)
+def command(code: Byte): Unit / Hardware = {
+  do pinWrite(Dc(), false)
+  do spiWrite(bytearray(1, code))
+}
+
+/// Sends data bytes (DC high)
+def data(bytes: ByteArray): Unit / Hardware = {
+  do pinWrite(Dc(), true)
+  do spiWrite(bytes)
+}
+
+/// Sends a command followed by its parameter bytes
+def send(code: Byte, parameters: List[Byte]): Unit / Hardware = {
+  command(code)
+  data(bytearray::collect { parameters.foreach { b => do emit(b) } })
+}
+
+/// Waits until BUSY reads high (idle), then 200 ms more
+def waitUntilIdle(): Unit / Hardware = {
+  while (not(do pinRead(Busy()))) { do delay(5) }
+  do delay(200)
+}
+
+/// Powers the panel up, resets it and sends the initial settings
+def initialize(): Unit / Hardware = {
+  do pinWrite(Pwr(), true)
+
+  do pinWrite(Rst(), true)
+  do delay(20)
+  do pinWrite(Rst(), false)
+  do delay(2)
+  do pinWrite(Rst(), true)
+  do delay(20)
+  waitUntilIdle()
+  do delay(30)
+
+  send(0xAA, [0x49, 0x55, 0x20, 0x08, 0x09, 0x18])
+  send(0x01, [0x3F])
+  send(0x00, [0x5F, 0x69])
+  send(0x05, [0x40, 0x1F, 0x1F, 0x2C])
+  send(0x08, [0x6F, 0x1F, 0x1F, 0x22])
+  send(0x06, [0x6F, 0x1F, 0x17, 0x17])
+  send(0x03, [0x00, 0x54, 0x00, 0x44])
+  send(0x60, [0x02, 0x00])
+  send(0x30, [0x08])
+  send(0x50, [0x3F])
+  send(0x61, [0x01, 0x90, 0x02, 0x58])   // resolution 400 x 600
+  send(0xE3, [0x2F])
+  send(0x84, [0x01])
+  waitUntilIdle()
+}
+
+/// Makes the panel show the frame it received (the slow, flashing part)
+def refresh(): Unit / Hardware = {
+  command(0x04)                            // power on
+  waitUntilIdle()
+  send(0x06, [0x6F, 0x1F, 0x17, 0x27])
+  do delay(200)
+  send(0x12, [0x00])                       // refresh
+  waitUntilIdle()
+  send(0x02, [0x00])                       // power off
+  waitUntilIdle()
+}
+
+/// Puts the panel into deep sleep and switches its power off
+def deepSleep(): Unit / Hardware = {
+  send(0x07, [0xA5])
+  do delay(2000)
+  do pinWrite(Rst(), false)
+  do pinWrite(Dc(), false)
+  do pinWrite(Pwr(), false)
+}
+
+
+def showFramebuffer(framebuffer: ByteArray): Unit / Hardware = {
+  initialize()
+  command(0x10)                            // expects picture data next
+  data(framebuffer)
+  refresh()
+  deepSleep()
+}
+
+/// One byte holds two pixel with a color code
+val whiteByte: Byte = 0x11
+
+/// Runs `prog` with the real panel as its display
+def onPanel[R] { prog: => R / Display }: R / Hardware =
+  try { prog() } with Display {
+    def show(img) = {
+      showFramebuffer(toFramebuffer(img))
+      resume(())
+    }
+    def clear() = {
+      showFramebuffer(bytearray(displayWidth * displayHeight / 2, whiteByte))
+      resume(())
+    }
+  }
